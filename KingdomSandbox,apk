@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>列国 · Kingdom Sandbox</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,system-ui,Roboto,sans-serif;}
+body{background:#ffffff;color:#000000;max-width:100%;overflow-x:hidden;}
+/* Telegram-style top bar */
+.top-bar{height:52px;background:#2481cc;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 14px;position:sticky;top:0;z-index:999;}
+.top-title{font-size:17px;font-weight:500;}
+.top-more{font-size:20px;padding:4px;cursor:pointer;}
+/* Chat area */
+.chat-container{height:calc(100vh - 104px);overflow-y:auto;background:#f7f7f8;padding:12px;}
+.msg-row{margin:8px 0;display:flex;flex-direction:column;}
+.msg-self{align-items:flex-end;}
+.msg-other{align-items:flex-start;}
+.msg-bubble{max-width:78%;padding:9px 12px;border-radius:8px;font-size:15px;line-height:1.4;position:relative;}
+.msg-self .msg-bubble{background:#d2eafb;color:#000;border-top-right-radius:2px;}
+.msg-other .msg-bubble{background:#ffffff;color:#000;border-top-left-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,0.08);}
+.sender-name{font-size:12px;color:#666;margin-bottom:3px;padding:0 4px;}
+.reply-btn{font-size:12px;color:#2481cc;margin-top:3px;cursor:pointer;user-select:none;padding:2px 4px;align-self:flex-start;}
+/* Input bar fixed bottom */
+.input-wrap{height:52px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:1px solid #e5e5e7;position:fixed;bottom:0;left:0;right:0;}
+#chatInput{flex:1;height:36px;border-radius:18px;background:#f1f1f3;border:none;outline:none;padding:0 16px;font-size:15px;}
+.btn-send{width:36px;height:36px;border-radius:50%;background:#2481cc;color:#fff;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.reply-hint{position:fixed;bottom:56px;left:12px;right:12px;background:#e8f4fc;padding:6px 10px;border-radius:6px;font-size:13px;display:none;}
+/* Popup menu */
+.popup{position:fixed;inset:0;background:rgba(0,0,0,0.35);display:none;z-index:1000;align-items:center;justify-content:center;padding:16px;}
+.pop-body{width:100%;max-width:420px;background:#fff;border-radius:12px;overflow:hidden;}
+.pop-head{height:46px;background:#2481cc;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 14px;}
+.pop-close{cursor:pointer;font-size:20px;}
+.pop-content{padding:14px;max-height:70vh;overflow-y:auto;}
+.field{width:100%;border:1px solid #d0d0d5;border-radius:8px;padding:10px;font-size:15px;margin:7px 0;outline:none;}
+.btn{width:100%;background:#2481cc;color:#fff;border:none;border-radius:8px;padding:11px;margin-top:8px;font-size:15px;cursor:pointer;}
+.btn-sec{background:#6c757d;}
+.log-block{background:#f7f7f8;padding:10px;border-radius:8px;font-size:14px;white-space:pre-wrap;max-height:240px;overflow-y:auto;}
+.officer-item{padding:6px 0;border-bottom:1px solid #eee;}
+.world-item{padding:5px 0;}
+.tab-row{display:flex;gap:6px;margin-bottom:10px;}
+.tab-btn{padding:7px 12px;border-radius:6px;border:1px solid #ccc;font-size:14px;cursor:pointer;}
+.tab-btn.active{background:#2481cc;color:#fff;border-color:#2481cc;}
+.diplo-card{background:#f8f9fa;padding:10px;border-radius:8px;margin:8px 0;}
+.diplo-name{font-weight:500;color:#2481cc;}
+.diplo-info{font-size:13px;color:#666;margin-top:4px;}
+.log-text{font-size:14px;line-height:1.6;}
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <div class="top-title" id="chatTitle">朝堂议事 · 未立国</div>
+  <div class="top-more" onclick="openMainMenu()">⋮</div>
+</div>
+
+<div class="chat-container" id="chatBox"></div>
+<div class="reply-hint" id="replyHint">回复 <span id="replySenderName"></span>：<span id="replyShortText"></span> <span style="color:#2481cc;cursor:pointer;margin-left:8px" onclick="cancelReply()">取消</span></div>
+
+<div class="input-wrap">
+  <input id="chatInput" placeholder="输入消息……">
+  <button class="btn-send" onclick="sendMsg()">➤</button>
+</div>
+
+<!-- Popups -->
+<div class="popup" id="mainMenuPop">
+<div class="pop-body">
+<div class="pop-head"><span>功能菜单</span><span class="pop-close" onclick="closeMainMenu()">×</span></div>
+<div class="pop-content">
+<button class="btn" onclick="openNationPop();closeMainMenu();">立国建制</button>
+<button class="btn" onclick="openOfficerPop();closeMainMenu();">人事封官</button>
+<button class="btn" onclick="openDiploPop();closeMainMenu();">列国局势</button>
+<button class="btn" onclick="openLogPop();closeMainMenu();">王朝史册</button>
+<button class="btn btn-sec" onclick="triggerWorldEvent();closeMainMenu();">时局推演</button>
+</div>
+</div>
+</div>
+
+<div class="popup" id="nationMask">
+<div class="pop-body">
+<div class="pop-head"><span>立国建制</span><span class="pop-close" onclick="closeNationPop()">×</span></div>
+<div class="pop-content">
+<div>国号</div>
+<input class="field" id="inpNationName" placeholder="例：幻影皇朝">
+<div>年号</div>
+<input class="field" id="inpEraName" placeholder="例：永统">
+<div>国家体制</div>
+<select class="field" id="selSystem">
+<option value="君主专制">君主专制</option>
+<option value="丞相辅政制">丞相辅政制</option>
+<option value="三公九卿制">三公九卿制</option>
+<option value="民主治国">民主治国</option>
+</select>
+<div>上传旗帜（仅本地）</div>
+<input type="file" accept="image/*" id="flagFile" class="field">
+<div><img id="flagPreviewImg" style="max-width:80px;max-height:50px;"></div>
+<button class="btn" onclick="foundNation()">确认立国</button>
+</div>
+</div>
+</div>
+
+<div class="popup" id="officerMask">
+<div class="pop-body">
+<div class="pop-head"><span>人事任免</span><span class="pop-close" onclick="closeOfficerPop()">×</span></div>
+<div class="pop-content">
+<div id="officerList"></div>
+<div style="margin-top:10px">选择幕僚、授予官职</div>
+<select class="field" id="selBot"></select>
+<select class="field" id="selRank">
+<option value="丞相">丞相</option>
+<option value="大将军">大将军</option>
+<option value="御史">御史</option>
+<option value="大夫">大夫</option>
+<option value="斥候">斥候</option>
+<option value="平民">布衣</option>
+</select>
+<button class="btn" onclick="assignRank()">册封</button>
+</div>
+</div>
+</div>
+
+<div class="popup" id="diploMask">
+<div class="pop-body">
+<div class="pop-head"><span>天下列国</span><span class="pop-close" onclick="closeDiploPop()">×</span></div>
+<div class="pop-content">
+<div class="tab-row">
+<div class="tab-btn active" onclick="switchDiploTab(0)">势力总览</div>
+<div class="tab-btn" onclick="switchDiploTab(1)">新建势力</div>
+</div>
+<div id="diploContent"></div>
+</div>
+</div>
+</div>
+
+<div class="popup" id="logMask">
+<div class="pop-body">
+<div class="pop-head"><span>王朝大事记</span><span class="pop-close" onclick="closeLogPop()">×</span></div>
+<div class="pop-content">
+<div id="historyLog" class="log-text"></div>
+</div>
+</div>
+</div>
+
+<script>
+const STORAGE_KEY = "tg_style_kingdom_save";
+let tempFlagBase64 = 146let autoTalkTimer = null;
+147let replyTarget = null;
+148
+149let saveData = {
+150  nation:{name:"",era:"",system:"",year:1,flag:""},
+151  bots:[
+152    {id:1,name:"阿泽",rank:"平民",personality:"pm"},
+153    {id:2,name:"阿烽",rank:"平民",personality:"war"},
+154    {id:3,name:"小察",rank:"平民",personality:"gossip"},
+155    {id:4,name:"老安",rank:"平民",personality:"lazy"}
+156  ],
+157  nations:[
+158    {name:"云霄殿",system:"三公九卿制",era:"景和",year:1,flag:""}
+159  ],
+160  chat:[],
+161  history:["天下崛起势力：云霄殿，施行三公九卿制度"]
+162};
+163
+164const talkPool = {
+165  pm:[
+166    "陛下，最近财政这块得盯紧点，可不能摆烂。",
+167    "讲道理，稳定发展才是王道，别搞太激进的操作。",
+168    "我觉得咱们先把民生稳住，后面才有资本谈扩张。",
+169    "说实话现在局面还行，很多事情不能急，一步一步来吧。"
+170  ],
+171  war:[
+172    "要是别的势力敢来找事，直接给他整个狠活，怕啥。",
+173    "依我看可以多练点兵，手里有底气心里才不慌。",
+174    "不能一直被动防守啊，机会来了就得主动出手。",
+175    "别的国家都在卷军备，咱们总不能躺平吧。"
+176  ],
+177  gossip:[
+178    "我听到小道消息，隔壁那股势力最近好像内部有点乱。",
+179    "说个瓜，听说那边官员之间矛盾挺大的，不知道能不能搞出大新闻。",
+180    "最近外面流言不少，咱们还是多收集一点情报比较稳妥。",
+181    "保不齐哪天就整出大事件，还是提前做好心理准备。"
+182  ],
+183  lazy:[
+184    "害，只要不出大乱子，凑合过也行啊，没必要天天紧绷着。",
+185    "偶尔摸鱼一下不过分吧，治国也不能24小时连轴转。",
+186    "先不急着下决定，让子弹飞一会儿看看情况再说。",
+187    "没啥紧急事的话，大家稍微放松一下也没问题。"
+188  ]
+189};
+190
+191const worldEvents = [
+192  "境内风调雨顺，粮食丰收，民心安定。",
+193  "边境传来流民消息，需要尽快安排安置工作。",
+194  "有名士在山野隐居，或许可以邀请入朝做官。",
+195  "邻国正在加紧练兵，局势开始紧张起来。",
+196  "局部地区发生灾荒，大臣们上奏请求拨款赈灾。",
+197  "探子回报，云霄殿三公九卿班子已经基本搭建完成，正在整顿属地秩序。"
+198];
+199
+200// 初始化
+201document.addEventListener("DOMContentLoaded",function(){
+202  const saved = localStorage.getItem(STORAGE_KEY);
+203  if(saved){
+204    try{ saveData = JSON.parse(saved); }catch(e){}
+205  }
+206  updateTitle();
+207  renderCourt();
+208  startAutoChat();
+209  
+210  document.getElementById("flagFile").addEventListener("change",function(e){
+211    const file = e.target.files[0];
+let autoTalkTimer = null;
+let replyTarget = null;
+
+let saveData = {
+  nation:{name:"",era:"",system:"",year:1,flag:""},
+  bots:[
+    {id:1,name:"阿泽",rank:"平民",personality:"pm"},
+    {id:2,name:"阿烽",rank:"平民",personality:"war"},
+    {id:3,name:"小察",rank:"平民",personality:"gossip"},
+    {id:4,name:"老安",rank:"平民",personality:"lazy"}
+  ],
+  nations:[
+    {name:"云霄殿",system:"三公九卿制",era:"景和",year:1,flag:""}
+  ],
+  chat:[],
+  history:["天下崛起势力：云霄殿，施行三公九卿制度"]
+};
+
+const talkPool = {
+  pm:[
+    "陛下，最近财政这块得盯紧点，可不能摆烂。",
+    "讲道理，稳定发展才是王道，别搞太激进的操作。",
+    "我觉得咱们先把民生稳住，后面才有资本谈扩张。",
+    "说实话现在局面还行，很多事情不能急，一步一步来吧。"
+  ],
+  war:[
+    "要是别的势力敢来找事，直接给他整个狠活，怕啥。",
+    "依我看可以多练点兵，手里有底气心里才不慌。",
+    "不能一直被动防守啊，机会来了就得主动出手。",
+    "别的国家都在卷军备，咱们总不能躺平吧。"
+  ],
+  gossip:[
+    "我听到小道消息，隔壁那股势力最近好像内部有点乱。",
+    "说个瓜，听说那边官员之间矛盾挺大的，不知道能不能搞出大新闻。",
+    "最近外面流言不少，咱们还是多收集一点情报比较稳妥。",
+    "保不齐哪天就整出大事件，还是提前做好心理准备。"
+  ],
+  lazy:[
+    "害，只要不出大乱子，凑合过也行啊，没必要天天紧绷着。",
+    "偶尔摸鱼一下不过分吧，治国也不能24小时连轴转。",
+    "先不急着下决定，让子弹飞一会儿看看情况再说。",
+    "没啥紧急事的话，大家稍微放松一下也没问题。"
+  ]
+};
+
+const worldEvents = [
+  "境内风调雨顺，粮食丰收，民心安定。",
+  "边境传来流民消息，需要尽快安排安置工作。",
+  "有名士在山野隐居，或许可以邀请入朝做官。",
+  "邻国正在加紧练兵，局势开始紧张起来。",
+  "局部地区发生灾荒，大臣们上奏请求拨款赈灾。",
+  "探子回报，云霄殿三公九卿班子已经基本搭建完成，正在整顿属地秩序。"
+];
+
+// 初始化
+document.addEventListener("DOMContentLoaded",function(){
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if(saved){
+    try{ saveData = JSON.parse(saved); }catch(e){}
+  }
+  updateTitle();
+  renderCourt();
+  startAutoChat();
+  
+  document.getElementById("flagFile").addEventListener("change",function(e){
+    const file = e.target.files[0];
